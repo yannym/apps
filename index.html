@@ -9,6 +9,8 @@
   <meta property="og:description" content="A gorgeous, customizable GitHub Pages ready app launcher hub with drag-and-drop, custom backgrounds, and JSON backup." />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" id="dynamic-favicon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🚀</text></svg>" />
+  <link rel="apple-touch-icon" id="dynamic-apple-icon" href="" />
   <style>
     :root {
       --bg-base: #0b0e14;
@@ -658,6 +660,24 @@
         <input type="text" id="hub-sub-input" placeholder="GitHub Pages Apps & Tools" />
       </div>
 
+      <div class="form-group">
+        <label>Favicon (Emoji, Image URL, or Upload)</label>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <input type="text" id="favicon-input" placeholder="e.g. 🚀 or https://.../icon.png" style="flex:1;" />
+          <input type="file" id="favicon-file-input" accept="image/*" style="display:none;" />
+          <button type="button" class="btn" id="upload-favicon-btn">Upload</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>iOS Web App Icon (Apple Touch Icon URL or Upload)</label>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <input type="text" id="apple-icon-input" placeholder="https://.../apple-touch-icon.png" style="flex:1;" />
+          <input type="file" id="apple-file-input" accept="image/*" style="display:none;" />
+          <button type="button" class="btn" id="upload-apple-btn">Upload</button>
+        </div>
+      </div>
+
       <div class="slider-row">
         <label style="font-size:0.82rem; color:var(--text-secondary); min-width:85px;">Film Grain</label>
         <input type="range" id="grain-slider" min="0" max="0.16" step="0.005" value="0.055" />
@@ -730,6 +750,8 @@
       subtitle: 'GitHub Pages Apps & Tools',
       grain: 0.055,
       bgImage: null,
+      favicon: '🚀',
+      appleIcon: '',
       apps: [
         {
           id: 'app-1',
@@ -781,6 +803,18 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     }
 
+    function emojiToDataUrl(emoji) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 128;
+      canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      ctx.font = '96px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(emoji, 64, 64);
+      return canvas.toDataURL('image/png');
+    }
+
     function applyAppearance() {
       document.getElementById('launcher-title').textContent = state.title || 'App Hub';
       document.getElementById('launcher-subtitle').textContent = state.subtitle || '';
@@ -791,6 +825,38 @@
         bgLayer.style.backgroundImage = `url(${state.bgImage})`;
       } else {
         bgLayer.style.backgroundImage = '';
+      }
+
+      // Apply Favicon
+      let faviconLink = document.getElementById('dynamic-favicon');
+      if (!faviconLink) {
+        faviconLink = document.createElement('link');
+        faviconLink.id = 'dynamic-favicon';
+        faviconLink.rel = 'icon';
+        document.head.appendChild(faviconLink);
+      }
+      if (state.favicon) {
+        if (/^https?:\/\//i.test(state.favicon) || state.favicon.startsWith('data:')) {
+          faviconLink.href = state.favicon;
+        } else {
+          faviconLink.href = emojiToDataUrl(state.favicon);
+        }
+      } else {
+        faviconLink.href = emojiToDataUrl('🚀');
+      }
+
+      // Apply Apple Touch Icon
+      let appleLink = document.getElementById('dynamic-apple-icon');
+      if (!appleLink) {
+        appleLink = document.createElement('link');
+        appleLink.id = 'dynamic-apple-icon';
+        appleLink.rel = 'apple-touch-icon';
+        document.head.appendChild(appleLink);
+      }
+      if (state.appleIcon) {
+        appleLink.href = state.appleIcon;
+      } else {
+        appleLink.href = faviconLink.href;
       }
     }
 
@@ -1045,8 +1111,10 @@
     let cropState = { zoom: 1, offsetX: 0, offsetY: 0, dragging: false, startX: 0, startY: 0 };
 
     document.getElementById('open-bg-btn').addEventListener('click', () => {
-      document.getElementById('hub-title-input').value = state.title;
-      document.getElementById('hub-sub-input').value = state.subtitle;
+      document.getElementById('hub-title-input').value = state.title || '';
+      document.getElementById('hub-sub-input').value = state.subtitle || '';
+      document.getElementById('favicon-input').value = state.favicon || '';
+      document.getElementById('apple-icon-input').value = state.appleIcon || '';
       document.getElementById('grain-slider').value = state.grain ?? 0.055;
       document.getElementById('bg-modal').classList.add('open');
     });
@@ -1055,10 +1123,38 @@
     document.getElementById('save-appearance-btn').addEventListener('click', () => {
       state.title = document.getElementById('hub-title-input').value.trim() || 'App Hub';
       state.subtitle = document.getElementById('hub-sub-input').value.trim();
+      state.favicon = document.getElementById('favicon-input').value.trim();
+      state.appleIcon = document.getElementById('apple-icon-input').value.trim();
       state.grain = parseFloat(document.getElementById('grain-slider').value);
       saveState();
       applyAppearance();
       document.getElementById('bg-modal').classList.remove('open');
+    });
+
+    document.getElementById('upload-favicon-btn').addEventListener('click', () => {
+      document.getElementById('favicon-file-input').click();
+    });
+    document.getElementById('favicon-file-input').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        document.getElementById('favicon-input').value = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById('upload-apple-btn').addEventListener('click', () => {
+      document.getElementById('apple-file-input').click();
+    });
+    document.getElementById('apple-file-input').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        document.getElementById('apple-icon-input').value = ev.target.result;
+      };
+      reader.readAsDataURL(file);
     });
 
     document.getElementById('grain-slider').addEventListener('input', e => {
