@@ -1,0 +1,1196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>App Launcher</title>
+  <style>
+    :root {
+      --bg-base: #0b0e14;
+      --card-bg: rgba(20, 24, 34, 0.62);
+      --card-border: rgba(255, 255, 255, 0.1);
+      --card-hover-border: rgba(255, 255, 255, 0.28);
+      --text-primary: #f4f6fb;
+      --text-secondary: #9aa4b8;
+      --modal-bg: #131722;
+      --input-bg: #0c0f17;
+      --accent: #6366f1;
+      --grain-opacity: 0.055;
+      --radius: 20px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      color: var(--text-primary);
+      background-color: var(--bg-base);
+      overflow-x: hidden;
+      position: relative;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Background Layer */
+    #bg-layer {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      background:
+        radial-gradient(circle at 15% 20%, rgba(79, 70, 229, 0.34), transparent 45%),
+        radial-gradient(circle at 85% 15%, rgba(14, 165, 233, 0.24), transparent 45%),
+        radial-gradient(circle at 75% 85%, rgba(236, 72, 153, 0.22), transparent 50%),
+        radial-gradient(circle at 20% 80%, rgba(16, 185, 129, 0.16), transparent 45%),
+        linear-gradient(145deg, #090c12 0%, #111827 50%, #090d16 100%);
+      background-size: cover;
+      background-position: center;
+      transition: background 0.3s ease;
+    }
+
+    #bg-dimmer {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background: rgba(6, 8, 13, 0.35);
+      pointer-events: none;
+    }
+
+    /* Subtle Film Grain Overlay */
+    #grain-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 999;
+      pointer-events: none;
+      opacity: var(--grain-opacity);
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+    }
+
+    /* Layout */
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 40px 24px 80px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 36px;
+    }
+
+    .title-group h1 {
+      font-size: 1.65rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .title-group p {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .search-box {
+      position: relative;
+    }
+
+    .search-box input {
+      background: rgba(15, 19, 28, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--card-border);
+      color: var(--text-primary);
+      padding: 9px 14px 9px 34px;
+      border-radius: 12px;
+      font-size: 0.88rem;
+      width: 210px;
+      outline: none;
+      transition: border-color 0.2s, width 0.2s;
+    }
+
+    .search-box input:focus {
+      border-color: var(--card-hover-border);
+      width: 245px;
+    }
+
+    .search-box svg {
+      position: absolute;
+      left: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 15px;
+      height: 15px;
+      color: var(--text-secondary);
+      pointer-events: none;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 9px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--card-border);
+      background: rgba(20, 24, 34, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      color: var(--text-primary);
+      font-size: 0.86rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .btn:hover {
+      background: rgba(34, 41, 58, 0.85);
+      border-color: var(--card-hover-border);
+    }
+
+    .btn.active {
+      background: rgba(99, 102, 241, 0.28);
+      border-color: rgba(129, 140, 248, 0.65);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: rgba(255, 255, 255, 0.18);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.1);
+      background: var(--accent);
+    }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+    }
+
+    .btn-danger:hover {
+      background: rgba(239, 68, 68, 0.28);
+    }
+
+    /* App Grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+      gap: 18px;
+    }
+
+    .tile {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 158px;
+      padding: 20px;
+      border-radius: var(--radius);
+      background: var(--card-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--card-border);
+      text-decoration: none;
+      color: inherit;
+      transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.2s, box-shadow 0.2s;
+      user-select: none;
+      overflow: hidden;
+    }
+
+    .tile::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at top left, var(--tile-glow, rgba(99, 102, 241, 0.22)), transparent 68%);
+      opacity: 0.7;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+
+    .tile:hover {
+      transform: translateY(-4px);
+      border-color: var(--card-hover-border);
+      box-shadow: 0 14px 30px -10px rgba(0, 0, 0, 0.55);
+    }
+
+    .tile:hover::before {
+      opacity: 1;
+    }
+
+    .tile.dragging {
+      opacity: 0.45;
+      transform: scale(0.97);
+    }
+
+    .tile-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--tile-color, #6366f1);
+      color: #fff;
+      font-size: 1.45rem;
+      font-weight: 700;
+      box-shadow: 0 8px 18px -6px var(--tile-color, rgba(99, 102, 241, 0.6));
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .tile-icon img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .tile-icon svg {
+      width: 24px;
+      height: 24px;
+    }
+
+    .tile-meta {
+      margin-top: 18px;
+    }
+
+    .tile-title {
+      font-size: 1rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tile-sub {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      margin-top: 3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Edit Controls Overlay on Tiles */
+    .tile-actions {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      display: none;
+      gap: 6px;
+      z-index: 5;
+    }
+
+    body.edit-mode .tile-actions {
+      display: flex;
+    }
+
+    body.edit-mode .tile {
+      cursor: grab;
+      border-style: dashed;
+      border-color: rgba(255, 255, 255, 0.26);
+    }
+
+    .icon-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(12, 15, 23, 0.88);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .icon-btn:hover {
+      background: rgba(45, 55, 78, 0.95);
+    }
+
+    .icon-btn.del:hover {
+      background: #dc2626;
+    }
+
+    /* Add New Tile Card */
+    .tile-add {
+      border-style: dashed;
+      border-color: rgba(255, 255, 255, 0.18);
+      background: rgba(20, 24, 34, 0.32);
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+
+    .tile-add:hover {
+      color: var(--text-primary);
+      background: rgba(20, 24, 34, 0.55);
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 6, 11, 0.75);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 480px;
+      background: var(--modal-bg);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+      max-height: 92vh;
+      overflow-y: auto;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+
+    .modal-header h2 {
+      font-size: 1.15rem;
+      font-weight: 600;
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .form-group input[type="text"],
+    .form-group input[type="url"] {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: var(--input-bg);
+      color: var(--text-primary);
+      font-size: 0.9rem;
+      outline: none;
+    }
+
+    .form-group input:focus {
+      border-color: var(--accent);
+    }
+
+    /* Color Swatches */
+    .swatches {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .swatch {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.15s;
+    }
+
+    .swatch.selected {
+      border-color: #fff;
+      transform: scale(1.12);
+    }
+
+    input[type="color"] {
+      width: 32px;
+      height: 28px;
+      border: none;
+      background: none;
+      cursor: pointer;
+    }
+
+    /* Icon Picker Grid */
+    .icon-grid {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 6px;
+      background: var(--input-bg);
+      padding: 10px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .icon-choice {
+      aspect-ratio: 1;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .icon-choice:hover {
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .icon-choice.selected {
+      background: var(--accent);
+      border-color: #fff;
+    }
+
+    .icon-choice svg {
+      width: 18px;
+      height: 18px;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    /* Background Cropper */
+    .crop-stage {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #080a0f;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 12px;
+      overflow: hidden;
+      position: relative;
+      cursor: grab;
+      touch-action: none;
+      margin: 12px 0;
+    }
+
+    .crop-stage:active {
+      cursor: grabbing;
+    }
+
+    #crop-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .crop-hint {
+      position: absolute;
+      bottom: 8px;
+      right: 10px;
+      font-size: 0.72rem;
+      background: rgba(0, 0, 0, 0.65);
+      padding: 3px 8px;
+      border-radius: 6px;
+      color: #cbd5e1;
+      pointer-events: none;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .slider-row input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent);
+    }
+
+    .divider {
+      height: 1px;
+      background: rgba(255, 255, 255, 0.1);
+      margin: 18px 0;
+    }
+  </style>
+</head>
+<body>
+  <div id="bg-layer"></div>
+  <div id="bg-dimmer"></div>
+  <div id="grain-layer"></div>
+
+  <div class="container">
+    <header>
+      <div class="title-group">
+        <h1 id="launcher-title">App Hub</h1>
+        <p id="launcher-subtitle">GitHub Pages Apps & Tools</p>
+      </div>
+
+      <div class="toolbar">
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+          </svg>
+          <input type="text" id="search-input" placeholder="Filter apps..." />
+        </div>
+
+        <button class="btn" id="toggle-edit-btn" title="Rearrange or edit tiles">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+          </svg>
+          <span id="edit-btn-label">Edit Tiles</span>
+        </button>
+
+        <button class="btn" id="open-bg-btn" title="Customize background & grain">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>
+          </svg>
+          <span>Appearance</span>
+        </button>
+
+        <button class="btn btn-primary" id="open-add-btn">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+            <path d="M12 5v14"/><path d="M5 12h14"/>
+          </svg>
+          <span>Add App</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="grid" id="app-grid"></main>
+  </div>
+
+  <!-- Add / Edit App Modal -->
+  <div class="modal-backdrop" id="app-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="app-modal-title">Add App</h2>
+        <button class="icon-btn" id="close-app-modal">✕</button>
+      </div>
+
+      <form id="app-form">
+        <input type="hidden" id="app-id" />
+
+        <div class="form-group">
+          <label>App Name</label>
+          <input type="text" id="app-name" placeholder="e.g. Client Inquiry Tracker" required />
+        </div>
+
+        <div class="form-group">
+          <label>Subtitle / Tag (optional)</label>
+          <input type="text" id="app-sub" placeholder="e.g. HoneyBook Sync" />
+        </div>
+
+        <div class="form-group">
+          <label>App URL</label>
+          <input type="url" id="app-url" placeholder="https://username.github.io/repo/" required />
+        </div>
+
+        <div class="form-group">
+          <label>Accent Color</label>
+          <div class="swatches" id="color-swatches"></div>
+        </div>
+
+        <div class="form-group">
+          <label>Icon (Pick preset, type emoji/letters, or paste image URL)</label>
+          <div class="icon-grid" id="icon-picker"></div>
+          <input type="text" id="app-custom-icon" placeholder="Custom emoji (📸) or https://.../icon.png" style="margin-top:8px;" />
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn" id="cancel-app-modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save App</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Appearance & Background Crop Modal -->
+  <div class="modal-backdrop" id="bg-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Appearance & Background</h2>
+        <button class="icon-btn" id="close-bg-modal">✕</button>
+      </div>
+
+      <div class="form-group">
+        <label>Hub Title</label>
+        <input type="text" id="hub-title-input" placeholder="App Hub" />
+      </div>
+
+      <div class="form-group">
+        <label>Subtitle</label>
+        <input type="text" id="hub-sub-input" placeholder="GitHub Pages Apps & Tools" />
+      </div>
+
+      <div class="slider-row">
+        <label style="font-size:0.82rem; color:var(--text-secondary); min-width:85px;">Film Grain</label>
+        <input type="range" id="grain-slider" min="0" max="0.16" step="0.005" value="0.055" />
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="form-group">
+        <label>Upload Custom Background Image</label>
+        <input type="file" id="bg-file-input" accept="image/*" style="font-size:0.82rem; color:var(--text-secondary);" />
+      </div>
+
+      <div id="cropper-wrapper" style="display:none;">
+        <div class="crop-stage" id="crop-stage">
+          <canvas id="crop-canvas" width="960" height="540"></canvas>
+          <div class="crop-hint">Drag to pan</div>
+        </div>
+        <div class="slider-row">
+          <label style="font-size:0.82rem; color:var(--text-secondary); min-width:50px;">Zoom</label>
+          <input type="range" id="crop-zoom" min="1" max="3" step="0.02" value="1" />
+          <button type="button" class="btn btn-primary" id="apply-crop-btn">Apply Crop</button>
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:12px;">
+        <button type="button" class="btn btn-danger" id="reset-bg-btn">Reset to Default Gradient</button>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn" id="export-json-btn">Export JSON</button>
+          <button type="button" class="btn" id="import-json-btn">Import JSON</button>
+          <input type="file" id="import-file-input" accept="application/json" style="display:none;" />
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" id="save-appearance-btn">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'gh_pages_launcher_v1';
+
+    const PRESET_COLORS = [
+      '#6366f1', '#3b82f6', '#0ea5e9', '#10b981',
+      '#f59e0b', '#f97316', '#ef4444', '#ec4899',
+      '#8b5cf6', '#64748b'
+    ];
+
+    const ICONS = {
+      grid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>',
+      camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>',
+      film: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/></svg>',
+      code: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>',
+      terminal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>',
+      database: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></svg>',
+      users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+      clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
+      gamepad: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="6" x2="10" y1="12" y2="12"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="15" x2="15.01" y1="13" y2="13"/><line x1="18" x2="18.01" y1="11" y2="11"/><rect width="20" height="12" x="2" y="6" rx="2"/></svg>',
+      rocket: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/></svg>',
+      cloud: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>',
+      sparkles: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>',
+      folder: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>',
+      globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>',
+      sliders: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/></svg>',
+      chart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" x2="18" y1="20" y2="10"/><line x1="12" x2="12" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="14"/></svg>'
+    };
+
+    const DEFAULT_STATE = {
+      title: 'App Hub',
+      subtitle: 'GitHub Pages Apps & Tools',
+      grain: 0.055,
+      bgImage: null,
+      apps: [
+        {
+          id: 'app-1',
+          name: 'Client Inquiries',
+          sub: 'CRM & Lead Parser',
+          url: 'https://github.com',
+          color: '#6366f1',
+          iconType: 'preset',
+          iconValue: 'users'
+        },
+        {
+          id: 'app-2',
+          name: 'Editing Stopwatch',
+          sub: 'Session Timer',
+          url: 'https://github.com',
+          color: '#0ea5e9',
+          iconType: 'preset',
+          iconValue: 'clock'
+        },
+        {
+          id: 'app-3',
+          name: 'Film Roll Log',
+          sub: '35mm & Super 8',
+          url: 'https://github.com',
+          color: '#f59e0b',
+          iconType: 'preset',
+          iconValue: 'film'
+        }
+      ]
+    };
+
+    let state = loadState();
+    let editMode = false;
+    let selectedColor = PRESET_COLORS[0];
+    let selectedPresetIcon = 'grid';
+    let draggedId = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        return { ...structuredClone(DEFAULT_STATE), ...JSON.parse(raw) };
+      } catch {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function applyAppearance() {
+      document.getElementById('launcher-title').textContent = state.title || 'App Hub';
+      document.getElementById('launcher-subtitle').textContent = state.subtitle || '';
+      document.documentElement.style.setProperty('--grain-opacity', state.grain ?? 0.055);
+
+      const bgLayer = document.getElementById('bg-layer');
+      if (state.bgImage) {
+        bgLayer.style.backgroundImage = `url(${state.bgImage})`;
+      } else {
+        bgLayer.style.backgroundImage = '';
+      }
+    }
+
+    function renderIconContent(app) {
+      if (app.iconType === 'image' && app.iconValue) {
+        return `<img src="${escapeHtml(app.iconValue)}" alt="" />`;
+      }
+      if (app.iconType === 'text' && app.iconValue) {
+        return escapeHtml(app.iconValue.slice(0, 3));
+      }
+      return ICONS[app.iconValue] || ICONS.grid;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderGrid() {
+      const grid = document.getElementById('app-grid');
+      const query = document.getElementById('search-input').value.trim().toLowerCase();
+
+      const filtered = state.apps.filter(app =>
+        app.name.toLowerCase().includes(query) ||
+        (app.sub && app.sub.toLowerCase().includes(query))
+      );
+
+      grid.innerHTML = filtered.map(app => `
+        <a class="tile"
+           href="${escapeHtml(app.url)}"
+           target="_blank"
+           rel="noopener noreferrer"
+           draggable="${editMode}"
+           data-id="${app.id}"
+           style="--tile-color: ${app.color}; --tile-glow: ${app.color}40;">
+          <div class="tile-actions">
+            <button type="button" class="icon-btn edit-tile-btn" data-id="${app.id}" title="Edit">✎</button>
+            <button type="button" class="icon-btn del del-tile-btn" data-id="${app.id}" title="Delete">✕</button>
+          </div>
+          <div class="tile-icon">${renderIconContent(app)}</div>
+          <div class="tile-meta">
+            <div class="tile-title">${escapeHtml(app.name)}</div>
+            <div class="tile-sub">${escapeHtml(app.sub || new URL(app.url).hostname)}</div>
+          </div>
+        </a>
+      `).join('') + `
+        <button type="button" class="tile tile-add" id="grid-add-btn">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 5v14"/><path d="M5 12h14"/>
+          </svg>
+          <span style="font-size:0.86rem; font-weight:500;">New App</span>
+        </button>
+      `;
+
+      // Prevent navigation in edit mode & wire edit/delete buttons
+      grid.querySelectorAll('.tile[data-id]').forEach(tile => {
+        tile.addEventListener('click', e => {
+          if (editMode) {
+            e.preventDefault();
+          }
+        });
+
+        // Drag and drop reordering
+        tile.addEventListener('dragstart', () => {
+          draggedId = tile.dataset.id;
+          tile.classList.add('dragging');
+        });
+        tile.addEventListener('dragend', () => {
+          tile.classList.remove('dragging');
+          draggedId = null;
+        });
+        tile.addEventListener('dragover', e => {
+          if (editMode) e.preventDefault();
+        });
+        tile.addEventListener('drop', e => {
+          e.preventDefault();
+          const targetId = tile.dataset.id;
+          if (!draggedId || draggedId === targetId) return;
+          const fromIdx = state.apps.findIndex(a => a.id === draggedId);
+          const toIdx = state.apps.findIndex(a => a.id === targetId);
+          const [moved] = state.apps.splice(fromIdx, 1);
+          state.apps.splice(toIdx, 0, moved);
+          saveState();
+          renderGrid();
+        });
+      });
+
+      grid.querySelectorAll('.edit-tile-btn').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.preventDefault();
+          e.stopPropagation();
+          openAppModal(btn.dataset.id);
+        });
+      });
+
+      grid.querySelectorAll('.del-tile-btn').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.preventDefault();
+          e.stopPropagation();
+          state.apps = state.apps.filter(a => a.id !== btn.dataset.id);
+          saveState();
+          renderGrid();
+        });
+      });
+
+      document.getElementById('grid-add-btn').addEventListener('click', () => openAppModal());
+    }
+
+    // Build Swatches & Icon Picker
+    function initPickers() {
+      const swatchContainer = document.getElementById('color-swatches');
+      swatchContainer.innerHTML = PRESET_COLORS.map(c =>
+        `<button type="button" class="swatch" data-color="${c}" style="background:${c};"></button>`
+      ).join('') + `<input type="color" id="custom-color-input" value="#6366f1" title="Custom color" />`;
+
+      swatchContainer.querySelectorAll('.swatch').forEach(sw => {
+        sw.addEventListener('click', () => selectColor(sw.dataset.color));
+      });
+
+      document.getElementById('custom-color-input').addEventListener('input', e => {
+        selectColor(e.target.value);
+      });
+
+      const iconPicker = document.getElementById('icon-picker');
+      iconPicker.innerHTML = Object.entries(ICONS).map(([key, svg]) =>
+        `<button type="button" class="icon-choice" data-icon="${key}" title="${key}">${svg}</button>`
+      ).join('');
+
+      iconPicker.querySelectorAll('.icon-choice').forEach(btn => {
+        btn.addEventListener('click', () => {
+          selectedPresetIcon = btn.dataset.icon;
+          document.getElementById('app-custom-icon').value = '';
+          updatePickerHighlight();
+        });
+      });
+    }
+
+    function selectColor(color) {
+      selectedColor = color;
+      document.getElementById('custom-color-input').value = color;
+      document.querySelectorAll('.swatch').forEach(sw => {
+        sw.classList.toggle('selected', sw.dataset.color.toLowerCase() === color.toLowerCase());
+      });
+    }
+
+    function updatePickerHighlight() {
+      const hasCustom = document.getElementById('app-custom-icon').value.trim().length > 0;
+      document.querySelectorAll('.icon-choice').forEach(btn => {
+        btn.classList.toggle('selected', !hasCustom && btn.dataset.icon === selectedPresetIcon);
+      });
+    }
+
+    function openAppModal(editId = null) {
+      const modal = document.getElementById('app-modal');
+      const form = document.getElementById('app-form');
+      form.reset();
+
+      if (editId) {
+        const app = state.apps.find(a => a.id === editId);
+        document.getElementById('app-modal-title').textContent = 'Edit App';
+        document.getElementById('app-id').value = app.id;
+        document.getElementById('app-name').value = app.name;
+        document.getElementById('app-sub').value = app.sub || '';
+        document.getElementById('app-url').value = app.url;
+        selectColor(app.color || PRESET_COLORS[0]);
+
+        if (app.iconType === 'preset') {
+          selectedPresetIcon = app.iconValue;
+          document.getElementById('app-custom-icon').value = '';
+        } else {
+          selectedPresetIcon = 'grid';
+          document.getElementById('app-custom-icon').value = app.iconValue || '';
+        }
+      } else {
+        document.getElementById('app-modal-title').textContent = 'Add App';
+        document.getElementById('app-id').value = '';
+        selectColor(PRESET_COLORS[0]);
+        selectedPresetIcon = 'grid';
+      }
+
+      updatePickerHighlight();
+      modal.classList.add('open');
+      document.getElementById('app-name').focus();
+    }
+
+    document.getElementById('app-custom-icon').addEventListener('input', updatePickerHighlight);
+
+    document.getElementById('app-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const id = document.getElementById('app-id').value;
+      const name = document.getElementById('app-name').value.trim();
+      const sub = document.getElementById('app-sub').value.trim();
+      const url = document.getElementById('app-url').value.trim();
+      const customIcon = document.getElementById('app-custom-icon').value.trim();
+
+      let iconType = 'preset';
+      let iconValue = selectedPresetIcon;
+
+      if (customIcon) {
+        if (/^https?:\/\//i.test(customIcon) || customIcon.startsWith('data:')) {
+          iconType = 'image';
+          iconValue = customIcon;
+        } else {
+          iconType = 'text';
+          iconValue = customIcon;
+        }
+      }
+
+      if (id) {
+        const idx = state.apps.findIndex(a => a.id === id);
+        if (idx !== -1) {
+          state.apps[idx] = { ...state.apps[idx], name, sub, url, color: selectedColor, iconType, iconValue };
+        }
+      } else {
+        state.apps.push({
+          id: 'app-' + Date.now(),
+          name,
+          sub,
+          url,
+          color: selectedColor,
+          iconType,
+          iconValue
+        });
+      }
+
+      saveState();
+      renderGrid();
+      document.getElementById('app-modal').classList.remove('open');
+    });
+
+    // Edit Mode Toggle
+    document.getElementById('toggle-edit-btn').addEventListener('click', () => {
+      editMode = !editMode;
+      document.body.classList.toggle('edit-mode', editMode);
+      document.getElementById('toggle-edit-btn').classList.toggle('active', editMode);
+      document.getElementById('edit-btn-label').textContent = editMode ? 'Done Editing' : 'Edit Tiles';
+      renderGrid();
+    });
+
+    document.getElementById('search-input').addEventListener('input', renderGrid);
+    document.getElementById('open-add-btn').addEventListener('click', () => openAppModal());
+    document.getElementById('close-app-modal').addEventListener('click', () => document.getElementById('app-modal').classList.remove('open'));
+    document.getElementById('cancel-app-modal').addEventListener('click', () => document.getElementById('app-modal').classList.remove('open'));
+
+    // Appearance & Interactive Background Cropper
+    const cropCanvas = document.getElementById('crop-canvas');
+    const cropCtx = cropCanvas.getContext('2d');
+    let rawImg = null;
+    let cropState = { zoom: 1, offsetX: 0, offsetY: 0, dragging: false, startX: 0, startY: 0 };
+
+    document.getElementById('open-bg-btn').addEventListener('click', () => {
+      document.getElementById('hub-title-input').value = state.title;
+      document.getElementById('hub-sub-input').value = state.subtitle;
+      document.getElementById('grain-slider').value = state.grain ?? 0.055;
+      document.getElementById('bg-modal').classList.add('open');
+    });
+
+    document.getElementById('close-bg-modal').addEventListener('click', () => document.getElementById('bg-modal').classList.remove('open'));
+    document.getElementById('save-appearance-btn').addEventListener('click', () => {
+      state.title = document.getElementById('hub-title-input').value.trim() || 'App Hub';
+      state.subtitle = document.getElementById('hub-sub-input').value.trim();
+      state.grain = parseFloat(document.getElementById('grain-slider').value);
+      saveState();
+      applyAppearance();
+      document.getElementById('bg-modal').classList.remove('open');
+    });
+
+    document.getElementById('grain-slider').addEventListener('input', e => {
+      document.documentElement.style.setProperty('--grain-opacity', e.target.value);
+    });
+
+    document.getElementById('bg-file-input').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => {
+          rawImg = img;
+          cropState = { zoom: 1, offsetX: 0, offsetY: 0, dragging: false, startX: 0, startY: 0 };
+          document.getElementById('crop-zoom').value = 1;
+          document.getElementById('cropper-wrapper').style.display = 'block';
+          drawCropPreview();
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    function drawCropPreview() {
+      if (!rawImg) return;
+      const cw = cropCanvas.width;
+      const ch = cropCanvas.height;
+      cropCtx.clearRect(0, 0, cw, ch);
+
+      const baseScale = Math.max(cw / rawImg.width, ch / rawImg.height);
+      const scale = baseScale * cropState.zoom;
+      const drawW = rawImg.width * scale;
+      const drawH = rawImg.height * scale;
+
+      const maxPanX = Math.max(0, (drawW - cw) / 2);
+      const maxPanY = Math.max(0, (drawH - ch) / 2);
+      cropState.offsetX = Math.min(maxPanX, Math.max(-maxPanX, cropState.offsetX));
+      cropState.offsetY = Math.min(maxPanY, Math.max(-maxPanY, cropState.offsetY));
+
+      const x = (cw - drawW) / 2 + cropState.offsetX;
+      const y = (ch - drawH) / 2 + cropState.offsetY;
+
+      cropCtx.drawImage(rawImg, x, y, drawW, drawH);
+    }
+
+    document.getElementById('crop-zoom').addEventListener('input', e => {
+      cropState.zoom = parseFloat(e.target.value);
+      drawCropPreview();
+    });
+
+    const cropStage = document.getElementById('crop-stage');
+    cropStage.addEventListener('pointerdown', e => {
+      cropState.dragging = true;
+      cropState.startX = e.clientX - cropState.offsetX;
+      cropState.startY = e.clientY - cropState.offsetY;
+      cropStage.setPointerCapture(e.pointerId);
+    });
+    cropStage.addEventListener('pointermove', e => {
+      if (!cropState.dragging) return;
+      cropState.offsetX = e.clientX - cropState.startX;
+      cropState.offsetY = e.clientY - cropState.startY;
+      drawCropPreview();
+    });
+    cropStage.addEventListener('pointerup', () => {
+      cropState.dragging = false;
+    });
+
+    document.getElementById('apply-crop-btn').addEventListener('click', () => {
+      if (!rawImg) return;
+      // Export at 1600x900 JPEG to stay lightweight in localStorage
+      const out = document.createElement('canvas');
+      out.width = 1600;
+      out.height = 900;
+      const octx = out.getContext('2d');
+
+      const baseScale = Math.max(out.width / rawImg.width, out.height / rawImg.height);
+      const scale = baseScale * cropState.zoom;
+      const drawW = rawImg.width * scale;
+      const drawH = rawImg.height * scale;
+      const ratio = out.width / cropCanvas.width;
+
+      const x = (out.width - drawW) / 2 + cropState.offsetX * ratio;
+      const y = (out.height - drawH) / 2 + cropState.offsetY * ratio;
+
+      octx.drawImage(rawImg, x, y, drawW, drawH);
+      state.bgImage = out.toDataURL('image/jpeg', 0.84);
+      saveState();
+      applyAppearance();
+    });
+
+    document.getElementById('reset-bg-btn').addEventListener('click', () => {
+      state.bgImage = null;
+      document.getElementById('cropper-wrapper').style.display = 'none';
+      document.getElementById('bg-file-input').value = '';
+      saveState();
+      applyAppearance();
+    });
+
+    // Export / Import JSON Config
+    document.getElementById('export-json-btn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'app-launcher-backup.json';
+      a.click();
+    });
+
+    document.getElementById('import-json-btn').addEventListener('click', () => {
+      document.getElementById('import-file-input').click();
+    });
+
+    document.getElementById('import-file-input').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const imported = JSON.parse(ev.target.result);
+          if (Array.isArray(imported.apps)) {
+            state = { ...structuredClone(DEFAULT_STATE), ...imported };
+            saveState();
+            applyAppearance();
+            renderGrid();
+            document.getElementById('bg-modal').classList.remove('open');
+          }
+        } catch {
+          alert('Invalid JSON backup file.');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    // Boot
+    initPickers();
+    applyAppearance();
+    renderGrid();
+  </script>
+</body>
+</html>

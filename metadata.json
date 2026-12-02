@@ -1,0 +1,6 @@
+{
+  "name": "GitHub Pages App Launcher",
+  "description": "A gorgeous, customizable GitHub Pages ready app launcher hub with drag-and-drop, custom backgrounds, and JSON backup.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
